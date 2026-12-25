@@ -21,7 +21,7 @@ The current direction is a playful physical world: the eyes travel to small scul
 
 This repository owns the portable eyes, read-only presentation package and native audio adapter. Flujo's `/world` integration is in [draft PR #560](https://github.com/mario-andreschak/FLUJO/pull/560). The voice starts before a work model exists; the selected work AI uses Flujo's actual tools, conversations and resources. Saved Flow and Persona selection preserve their own models and runtime ownership. Human voice acceptance remains pending.
 
-Run `npm ci` and `npm test` here. To synchronize the adapter into a Flujo checkout, run `npm run sync:flujo -- <checkout>`. The tracked copy and content hashes keep Flujo's standalone distribution self-contained; see [source provenance](NOTICE.md).
+Run `npm ci` and `npm test` here. To bring a release into a Flujo checkout, check out its tag, run `npm run build`, `npm run pack:sdk` and `npm run sync:flujo -- <checkout>`. The packed SDK, the tracked copy and content hashes keep Flujo's standalone distribution self-contained; see [source provenance](NOTICE.md).
 
 In the Flujo checkout, run `npm ci`, `npm run build`, then `npm start -- -p 43945 -H 127.0.0.1`, and open `/world`. Supply `FLUJO_AVATAR_OPENROUTER_KEY` (or `OPENROUTER_API_KEY`) to the Flujo server process for the bootstrap service. It is independent of saved workspace work-model credentials. No key is bundled or sent to the browser. Voice endpoints currently require loopback access.
 

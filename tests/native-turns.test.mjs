@@ -55,8 +55,8 @@ test('narration uses a recent server-owned exact result once, never caller-provi
   assert.deepEqual(state.receiptFor({ reply: 'La suma es 42.17.', locale: 'es' }, 'account'), { taskId });
   assert.equal(state.consumeReceipt({ taskId, avatar: 'moss', locale: 'es' }, 'account').reply, 'La suma es 42.17.');
   assert.throws(() => state.consumeReceipt({ taskId, avatar: 'moss', locale: 'es' }, 'account'), { code: 'native_turn_ended' });
-  const expired = state.receipt({ reply: 'Old', mode: 'flujo', status: 'completed' }, 'account'); time += 120001;
-  assert.throws(() => state.consumeReceipt({ taskId: expired, avatar: 'moss', locale: 'es' }, 'account'), { code: 'native_turn_ended' });
+  const waiting = Array.from({ length: 6 }, (_, index) => state.receipt({ reply: `${index} ${'long '.repeat(5000)}`, mode: 'flujo', status: 'completed' }, 'account')); time += 3_600_000;
+  for (const taskId of waiting) assert.ok(state.consumeReceipt({ taskId, avatar: 'moss', locale: 'es' }, 'account').reply.length > 20_000);
 });
 test('trusted pending facts remain separate from heard assistant text and expire or reset', () => {
   let time = 1; const state = createNativeTurns({ now: () => time });
@@ -85,4 +85,31 @@ test('qualification allows an early full-played ACK without releasing delivery r
   state.played({ turnId: turn.id, locale: 'es', playedSamples: 12000, complete: true });
   state.bind(null);
   assert.equal(response.signal.aborted, true); assert.deepEqual(state.history(), []);
+});
+test('a fact from the beginning is still known after 200 turns and hours', () => {
+  let time = 1; const state = createNativeTurns({ now: () => time });
+  for (let index = 0; index < 200; index++) {
+    const { turn } = state.begin({ message: index ? `Question ${index}` : 'My dog is called Bruno.', locale: 'en', avatar: 'moss' }, null, new AbortController());
+    state.finish(turn, { completed: true, text: `Answer ${index}`, samples: 24_000 * 600 });
+    state.played({ turnId: turn.id, locale: 'en', playedSamples: 24_000 * 600, complete: true }); time += 120_000;
+  }
+  const { history } = state.begin({ message: 'What is the name of my dog?', locale: 'en', avatar: 'moss' }, null, new AbortController());
+  assert.equal(history.length, 400); assert.deepEqual(history[0], { role: 'user', content: 'My dog is called Bruno.' });
+});
+test('an interrupted reply is remembered as far as it was heard', () => {
+  const state = createNativeTurns(), { turn } = state.begin({ message: 'Tell me a story.', locale: 'en', avatar: 'moss' }, null, new AbortController());
+  const audio = { type: 'audio', data: Buffer.alloc(48_000).toString('base64') };
+  let text = '';
+  for (const sentence of ['One. ', 'Two. ', 'Three. ']) { text += sentence; state.deliver(turn, { type: 'caption', text }); state.deliver(turn, audio); }
+  state.finish(turn, { completed: false });
+  state.played({ turnId: turn.id, locale: 'en', playedSamples: 60_000, complete: false });
+  assert.deepEqual(state.history().slice(0, 2), [{ role: 'user', content: 'Tell me a story.' }, { role: 'assistant', content: 'One. Two.' }]);
+  assert.match(state.history()[2].content, /interrupted/);
+});
+test('the recognized parts of a long speech and its last recording are one entry', () => {
+  const state = createNativeTurns(), { turn } = state.begin({ ...value(), said: 'The first part.' }, null, new AbortController());
+  assert.equal(state.history()[0].content, 'The first part.');
+  state.claimObserver({ turnId: turn.id, locale: 'es', audio: 'recorded-audio', format: 'wav' }, new AbortController());
+  state.observed(turn, ' The end. ');
+  assert.deepEqual(state.history(), [{ role: 'user', content: 'The first part. The end.' }]);
 });

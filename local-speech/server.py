@@ -11,8 +11,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 VOICES = {"en": ("english", "anna"), "es": ("spanish", "lola"), "de": ("german", "juergen"),
           "pt": ("portuguese", "rafael"), "fr": ("french", "estelle"),
           "it": ("italian", "giovanni"), "nl": ("dutch", "daan")}
+# Hosts send longer texts piece by piece.
 MAX_TEXT = 600
-MAX_SAMPLES = 24000 * 31
+RUNAWAY_SAMPLES = 24000 * 120
 
 
 def validate(value):
@@ -51,8 +52,8 @@ class Synthesizer:
         for chunk in self.model.generate_audio_stream(self.state, text):
             chunk = chunk.detach().cpu().reshape(-1)
             samples += chunk.numel()
-            if samples > MAX_SAMPLES:
-                raise ValueError("Speech exceeds duration limit")
+            if samples > RUNAWAY_SAMPLES:
+                raise ValueError("Speech does not end")
             chunks.append(chunk)
         if not chunks or self.model.sample_rate != 24000:
             raise ValueError("Invalid speech output")

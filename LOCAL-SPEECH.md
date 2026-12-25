@@ -22,7 +22,9 @@ routes. Set server-only `FLUJO_AVATAR_POCKET_ORIGIN=http://127.0.0.1:43947` in F
 configuration alone does not establish readiness.
 
 The server holds one language model at a time, two inference threads and one active
-request with no queue. Text is limited to 600 characters and output to 31 seconds.
+request with no queue; the adapter waits while it is busy. A reply of any length is
+spoken piece by piece (`pocketPieces`): the browser fetches the next piece while one
+plays, and the person can stop at any time. One piece holds at most 600 characters.
 Language changes reload cached models. Output is mono 24kHz PCM16 WAV. Browser stop
 aborts retrieval and playback; bounded CPU synthesis can finish after disconnection.
 Failures never trigger paid online synthesis automatically.

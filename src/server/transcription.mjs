@@ -1,6 +1,7 @@
 import { PublicError, readResponse } from './support.mjs';
 import { isLocale } from './locale.mjs';
-const BASE='https://openrouter.ai/api/v1', MAX_AUDIO=8*1024*1024;
+/** Speech of any length arrives in parts; one part is never longer than this. */
+const BASE='https://openrouter.ai/api/v1', PART_BYTES=8*1024*1024, PART_SECONDS=30.1, INVALID_ANSWER_CHARACTERS=8000;
 const invalid=message=>new PublicError(400,'invalid_voice_request',message);
 const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const only=(value,keys)=>object(value)&&Object.keys(value).every(key=>keys.includes(key));
@@ -15,7 +16,7 @@ export function validateTranscription(payload) {
     throw invalid('Send a base64 PCM WAV recording and an optional two-letter language.');
   }
   const data = Buffer.from(payload.audio, 'base64');
-  if (data.length > MAX_AUDIO || data.toString('base64') !== payload.audio || data.length < 44 ||
+  if (data.length > PART_BYTES || data.toString('base64') !== payload.audio || data.length < 44 ||
       data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WAVE' ||
       data.readUInt32LE(4) + 8 !== data.length) throw invalid('The WAV recording is invalid.');
   let format;
@@ -36,8 +37,8 @@ export function validateTranscription(payload) {
   }
   if (offset !== data.length || !format || format.codec !== 1 || format.channels !== 1 || format.bits !== 16 ||
       format.rate < 8000 || format.rate > 48000 || format.bytesPerSecond !== format.rate * 2 || format.alignment !== 2 ||
-      !audioBytes || audioBytes % 2 || audioBytes / format.bytesPerSecond > 30.1) {
-    throw invalid('Record at most 30 seconds of mono 16-bit PCM audio.');
+      !audioBytes || audioBytes % 2 || audioBytes / format.bytesPerSecond > PART_SECONDS) {
+    throw invalid('Send speech in parts of at most 30 seconds of mono 16-bit PCM audio.');
   }
   return { audio: payload.audio, ...(payload.language ? { language: payload.language } : {}) };
 }
@@ -53,6 +54,6 @@ export async function transcribe(payload, config, fetchImpl, signal) {
   let result;
   try { result = JSON.parse((await readResponse(response, 64 * 1024)).toString('utf8')); }
   catch { throw new PublicError(502, 'invalid_upstream_response', 'The transcription service returned an invalid response.'); }
-  if (typeof result.text !== 'string' || result.text.length > 8000) throw new PublicError(502, 'invalid_upstream_response', 'The transcription service returned an invalid response.');
+  if (typeof result.text !== 'string' || result.text.length > INVALID_ANSWER_CHARACTERS) throw new PublicError(502, 'invalid_upstream_response', 'The transcription service returned an invalid response.');
   return { text: result.text.trim() };
 }
