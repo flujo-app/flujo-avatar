@@ -34,7 +34,8 @@ const sdk = join(target, 'packages/avatar-sdk');
 await mkdir(sdk, { recursive: true });
 for (const name of await readdir(sdk)) if (name !== 'INTEGRATION.md') await rm(join(sdk, name), { recursive: true });
 await copyFile(join(root, archive), join(sdk, archive));
-execFileSync('tar', ['-xzf', archive, '--strip-components=1'], { cwd: sdk });
+// Every packed file carries the same old date; Git would take a changed file of the same size for the old one.
+execFileSync('tar', ['-xmzf', archive, '--strip-components=1'], { cwd: sdk });
 
 await writeFile(join(target, 'src/vendor/avatar/PROVENANCE.json'), JSON.stringify({
   repository: 'https://github.com/flujo-app/flujo-avatar',
