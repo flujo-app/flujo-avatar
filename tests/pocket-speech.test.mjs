@@ -40,6 +40,10 @@ test('a long text becomes pieces that end after sentences and lose no word', () 
   for (const piece of pieces) { assert.match(piece, /\.$/); validatePocketSpeech({ text: piece, locale: 'en' }); }
   for (const endless of ['x'.repeat(2000), '\u{1F600}a'.repeat(900), '你好。'.repeat(500)]) for (const piece of pocketPieces(endless)) validatePocketSpeech({ text: piece, locale: 'en' });
   assert.deepEqual(pocketPieces(' --- \n\n *** '), []);
+  assert.deepEqual(pocketPieces('One. \n\n Two \r\n three!  Four'), ['One. Two three! Four']);
+  const start = performance.now();
+  assert.deepEqual(pocketPieces(`one${'\t'.repeat(1_000_000)}two`), ['one two']);
+  assert.ok(performance.now() - start < 5000, 'a million tabs are split in one pass, not in minutes');
 });
 test('a worker that speaks for somebody else is waited for', async () => {
   const answers = [new Response('{}', { status: 429 }), new Response(wav())];
