@@ -155,6 +155,8 @@ test('a conversation goes to the AI whole, and only what exceeds its context is 
   assert.ok(JSON.stringify(fitted).length < 40_000);
   assert.match(fitted[0].content, /My dog is called Bruno\./); assert.match(fitted[0].content, /Message 1 x+…/);
   assert.deepEqual(fitted.slice(1), history.slice(-(fitted.length - 1))); assert.ok(fitted.length > 100);
+  const chinese = rememberedHistory(history.map(({ role }) => ({ role, content: '我的狗叫布鲁诺。'.repeat(20) })), 30_000);
+  assert.ok(Buffer.byteLength(JSON.stringify(chinese)) < 40_000); assert.doesNotMatch(chinese[0].content, /\uFFFD/);
 });
 test('recognition says whether waiting helps or a person has to act', async () => {
   for (const [status, code] of [[401, 'voice_configuration_error'], [402, 'voice_quota_exhausted'], [429, 'voice_unavailable'], [500, 'voice_unavailable']])
