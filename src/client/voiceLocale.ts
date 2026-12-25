@@ -29,7 +29,9 @@ export function voiceError(locale: Locale, error: unknown, fallback: keyof typeo
   return voiceCopy(locale)[error instanceof VoiceLocaleError ? error.key : fallback];
 }
 export function voiceRequestError(_status: number, _code: unknown) { return new VoiceLocaleError('providerUnavailable'); }
+/** A missing key, a refused key and an empty balance stay until somebody changes them. */
+const NEEDS_A_PERSON = ['voice_unconfigured', 'voice_configuration_error', 'voice_quota_exhausted'];
 export async function voiceResponseError(response: Response) {
-  await response.body?.cancel();
-  return new VoiceLocaleError('providerUnavailable', response.status >= 500 || [408, 429].includes(response.status));
+  const code: unknown = await response.json().then((body: { code?: unknown } | null) => body?.code, () => undefined);
+  return new VoiceLocaleError('providerUnavailable', (response.status >= 500 || [408, 429].includes(response.status)) && !NEEDS_A_PERSON.includes(String(code)));
 }

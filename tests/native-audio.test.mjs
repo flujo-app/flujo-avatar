@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { transcribe } from '../src/server/transcription.mjs';
 import { NATIVE_AUDIO, rememberedHistory, streamNativeTurn, validateNativeTurn } from '../src/server/openrouter-native.mjs';
 const value = { message: 'Ayúdame a conectar mi IA.', avatar: 'moss', locale: 'es' };
 const frame = delta => ({ id: 'fixed-stream', model: 'openai/gpt-audio', choices: [{ index: 0, delta, finish_reason: null }] });
@@ -154,4 +155,8 @@ test('a conversation goes to the AI whole, and only what exceeds its context is 
   assert.ok(JSON.stringify(fitted).length < 40_000);
   assert.match(fitted[0].content, /My dog is called Bruno\./); assert.match(fitted[0].content, /Message 1 x+…/);
   assert.deepEqual(fitted.slice(1), history.slice(-(fitted.length - 1))); assert.ok(fitted.length > 100);
+});
+test('recognition says whether waiting helps or a person has to act', async () => {
+  for (const [status, code] of [[401, 'voice_configuration_error'], [402, 'voice_quota_exhausted'], [429, 'voice_unavailable'], [500, 'voice_unavailable']])
+    await assert.rejects(() => transcribe({ audio: 'UklGRg==' }, { openrouterKey: 'test' }, async () => new Response('{}', { status })), { code });
 });

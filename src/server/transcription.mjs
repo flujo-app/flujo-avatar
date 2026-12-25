@@ -7,7 +7,12 @@ const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const only=(value,keys)=>object(value)&&Object.keys(value).every(key=>keys.includes(key));
 function requireKey(config) { if (!config.openrouterKey) throw new PublicError(503,'voice_unconfigured','Voice is unavailable. You can type.'); }
 function headers(config) { return { Authorization: 'Bearer '+config.openrouterKey, 'Content-Type':'application/json', 'X-OpenRouter-Title':'Flujo Avatar' }; }
-async function requireSuccess(response) { if (!response.ok) throw new PublicError(response.status===429?429:502,'voice_unavailable','Recognition is unavailable. You can type.'); }
+async function requireSuccess(response) {
+  if (response.ok) return;
+  if (response.status === 401 || response.status === 403) throw new PublicError(503, 'voice_configuration_error', 'Voice configuration needs attention.');
+  if (response.status === 402) throw new PublicError(503, 'voice_quota_exhausted', 'Voice allowance is unavailable.');
+  throw new PublicError(response.status===429?429:502,'voice_unavailable','Recognition is unavailable. You can type.');
+}
 /** PCM WAV only: no browser URL, external file or arbitrary transcription options. */
 export function validateTranscription(payload) {
   if (!only(payload, ['audio', 'format', 'language', 'locale']) || (payload.locale !== undefined && !isLocale(payload.locale)) || payload.format !== 'wav' ||

@@ -144,6 +144,17 @@ describe('spoken work handoff', () => {
     act(() => speak(60)); expect(sent('native-input')).toHaveLength(2);
     unmount();
   });
+  it.each([['voice_unconfigured', 1], ['voice_unavailable', 2]])('asks again only while waiting can help (%s)', async (code, times) => {
+    fetchMock.mockImplementation(async (url: string) => url.endsWith('native-turn')
+      ? { ok: false, status: 503, json: async () => ({ code }), body: { cancel: jest.fn() } } : response(''));
+    const { result, unmount } = renderHook(() => useNativeRouterVoice({ avatar: 'moss', locale: 'en', onTranscript: jest.fn() }));
+    await act(() => result.current.connect(false));
+    await act(async () => { result.current.sendText('Hello'); });
+    await waitFor(() => expect(result.current.error).toBe('Voice is unavailable. You can type.'));
+    await act(async () => { await new Promise(resolve => { setTimeout(resolve, 700); }); });
+    expect(sent('native-turn')).toHaveLength(times); expect(result.current.phase).toBe(times === 1 ? 'idle' : 'thinking');
+    unmount();
+  });
   it('takes typed messages and results in any number and length', async () => {
     const { result, unmount } = renderHook(() => useNativeRouterVoice({ avatar: 'moss', locale: 'en', onTranscript: jest.fn() }));
     await act(() => result.current.connect(false));

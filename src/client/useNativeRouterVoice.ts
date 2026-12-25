@@ -324,7 +324,7 @@ export function useNativeRouterVoice(options: Options) {
       if (current(s)) { disconnect(); setError(e instanceof DOMException && e.name === 'NotAllowedError' ? voiceCopy(s.locale).microphoneDenied : voiceError(s.locale, e)); }
     }
   }, [current, disconnect, enqueue, played, recognize, refresh, stopResponse]);
-  const interrupt = useCallback((hold = true) => { 
+  const interrupt = useCallback((hold = true) => {
     const s = session.current; if (!s) return;
     if (!s.capturing) forgetSpeech(s);
     stopResponse(s, hold && !s.capturing);
