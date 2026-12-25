@@ -109,6 +109,22 @@ test('an answer of five minutes is spoken to its end across the limit of the AI 
   assert.match(ai.requests[4].messages.at(-2).content, /Sentence 199\. $/);
   assert.equal(result.usage.costUsd, 0.012);
 });
+test('nothing starts before the first sound, so a failure until then leaves the question with the caller', async () => {
+  const words = frame({ audio: { id: 'audio', transcript: 'One' } });
+  for (const events of [[], [words], [words, { error: { code: 502, message: 'overloaded' } }]]) {
+    const output = [];
+    await assert.rejects(run([], { fetch: async () => breaking(events), emit: event => { output.push(event); } }), { status: 502, code: 'voice_unavailable' });
+    assert.deepEqual(output, []);
+  }
+  const { output } = await run([words, frame({ audio: { id: 'audio', transcript: ' two.', data: second(1) } }), stopped(), usage(), '[DONE]']);
+  assert.deepEqual(output.map(({ type, text }) => text ?? type), ['start', 'One two.', 'audio', 'audio', 'One two.']);
+});
+test('a result, which can be claimed only once, is asked for again until it can be heard', async () => {
+  const ai = inOrder([breaking([frame({ audio: { id: 'audio', transcript: 'It ' } })]), new Response('busy', { status: 503 }), provider([said(0), stopped(), usage(), '[DONE]'])]);
+  const { result, output } = await run([], { fetch: ai.fetch, context: { backendResult: { reply: 'Recorded reply', mode: 'flujo' } } });
+  assert.equal(result.text, 'Sentence 0. '); assert.equal(output.filter(event => event.type === 'start').length, 1);
+  assert.deepEqual(ai.requests[2], ai.requests[0]);
+});
 test('a provider that sends no more sound ends the answer, however long the listener takes', async context => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const silent = new Response(new ReadableStream({ start(stream) { encoded([said(0), said(1)]).forEach(chunk => stream.enqueue(chunk)); } }), { headers: { 'Content-Type': 'text/event-stream' } });
@@ -134,7 +150,7 @@ test('a small balance still gives a voice, in parts the balance covers', async (
 test('ordinary words are no secrets, keys are', async () => {
   const speaking = transcript => [frame({ audio: { id: 'audio', transcript, data: second(1) } }), expiry(), usage(), '[DONE]'];
   assert.equal((await run(speaking('The bearer of this disk-based, risk-free task is Ana.'))).result.completed, true);
-  assert.equal((await run(speaking('It is sk-or-v1-0123456789abcdef.'))).result.completed, false);
+  await assert.rejects(run(speaking('It is sk-or-v1-0123456789abcdef.')), { code: 'invalid_native_audio_stream' });
 });
 test('the words of a long speech and its last recording reach the AI as one message', async () => {
   const wav = Buffer.alloc(48); wav.write('RIFF'); wav.writeUInt32LE(40, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
@@ -159,6 +175,6 @@ test('a conversation goes to the AI whole, and only what exceeds its context is 
   assert.ok(Buffer.byteLength(JSON.stringify(chinese)) < 40_000); assert.doesNotMatch(chinese[0].content, /\uFFFD/);
 });
 test('recognition says whether waiting helps or a person has to act', async () => {
-  for (const [status, code] of [[401, 'voice_configuration_error'], [402, 'voice_quota_exhausted'], [429, 'voice_unavailable'], [500, 'voice_unavailable']])
+  for (const [status, code] of [[401, 'voice_configuration_error'], [402, 'voice_quota_exhausted'], [400, 'speech_refused'], [429, 'voice_unavailable'], [500, 'voice_unavailable']])
     await assert.rejects(() => transcribe({ audio: 'UklGRg==' }, { openrouterKey: 'test' }, async () => new Response('{}', { status })), { code });
 });

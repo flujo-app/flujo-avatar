@@ -113,3 +113,9 @@ test('the recognized parts of a long speech and its last recording are one entry
   state.observed(turn, ' The end. ');
   assert.deepEqual(state.history(), [{ role: 'user', content: 'The first part. The end.' }]);
 });
+test('a question asked again before anybody heard an answer is remembered once', () => {
+  const state = createNativeTurns(), ask = message => state.begin({ message, locale: 'en', avatar: 'moss' }, null, new AbortController());
+  for (const message of ['Tell me a story.', 'Tell me a story.', 'Tell me a story. A long one.']) state.finish(ask(message).turn, null);
+  assert.deepEqual(ask('Tell me a story. A long one.').history, []);
+  assert.deepEqual(ask('Something else.').history, [{ role: 'user', content: 'Tell me a story. A long one.' }]);
+});
