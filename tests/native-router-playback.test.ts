@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { NativeRouterPlayback, NativeTurnProtocol, nativeAudioBytes, readNativeTurn, type NativePlayed } from '../src/client/nativeRouterPlayback.ts';
+import { NativeRouterPlayback, NativeTurnProtocol, STANDSTILL_MS, nativeAudioBytes, readNativeTurn, type NativePlayed } from '../src/client/nativeRouterPlayback.ts';
 
 class Timer {
   time = 0; serial = 0; jobs = new Map<number, { due: number; callback: () => void }>();
@@ -120,11 +120,10 @@ test('independently decoded odd delta bytes join into exact little-endian sample
   assert.deepEqual(receipts, [{ turnId: 'odd', playedSamples: 2, complete: true }]); await player.close();
 });
 
-test('odd final sample and response duration beyond 31 seconds cannot become full heard receipts', async () => {
+test('odd final sample cannot become a full heard receipt', async () => {
   const { player, receipts } = fixture(); player.begin('odd-final'); const controller = signal();
   await player.enqueue('odd-final', new Uint8Array([0]), controller.signal);
   await assert.rejects(player.drain('odd-final', 1, controller.signal), /invalid_native_stream/);
-  player.begin('too-long'); await assert.rejects(player.enqueue('too-long', pcm(744001), controller.signal), /invalid_native_stream/);
   assert.deepEqual(receipts, []); await player.close();
 });
 
@@ -172,4 +171,38 @@ test('abort cancels a stalled network reader and cannot deliver a stale subseque
   const events: string[] = []; const read = readNativeTurn(new Response(body, { headers: { 'Content-Type': 'application/x-ndjson' } }), controller.signal, event => { events.push(event.type); });
   const rejected = assert.rejects(read, { name: 'AbortError' }); await tick(); controller.abort(); await rejected;
   assert.equal(cancelled, true); assert.deepEqual(events, ['start']);
+});
+
+test('an answer of ten minutes plays to its end from a store of five seconds', async () => {
+  const { player, context, timer, receipts, errors } = fixture(); const controller = signal(); player.begin('long');
+  const seconds = 600; let kept = 0, written = 0;
+  const live = () => context.nodes.filter(node => node.buffer && !node.disconnected).reduce((sum, node) => sum + node.buffer!.length, 0);
+  const write = (async () => { for (; written < seconds; written++) await player.enqueue('long', pcm(24000), controller.signal); await player.drain('long', seconds * 24000, controller.signal); })();
+  for (let time = 0; time <= seconds * 1000 + 200; time += 100) {
+    context.setTime(time / 1000); timer.advance(100); await tick();
+    kept = Math.max(kept, live()); context.nodes = context.nodes.filter(node => !node.disconnected);
+  }
+  await write; assert.equal(errors(), 0); assert.ok(kept <= 5 * 24000);
+  assert.deepEqual(receipts, [{ turnId: 'long', playedSamples: seconds * 24000, complete: true }]); await player.close();
+});
+
+test('a conversation may have any number of answers', async () => {
+  const { player, context, timer, receipts, errors } = fixture(); const controller = signal();
+  for (let index = 0; index < 200; index++) {
+    assert.equal(player.begin(`turn-${index}`), true); await player.enqueue(`turn-${index}`, pcm(2400), controller.signal);
+    const drain = player.drain(`turn-${index}`, 2400, controller.signal); context.setTime(index + 1); timer.advance(20); await drain;
+  }
+  assert.equal(errors(), 0); assert.equal(receipts.filter(receipt => receipt.complete).length, 200); await player.close();
+});
+
+test('only a stream that falls silent ends reading, however long the answer is', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  let stream!: ReadableStreamDefaultController<Uint8Array>; const events: string[] = [];
+  const send = (value: unknown) => stream.enqueue(new TextEncoder().encode(JSON.stringify(value) + '\n'));
+  const body = new ReadableStream<Uint8Array>({ start(controller) { stream = controller; } });
+  const read = readNativeTurn(new Response(body, { headers: { 'Content-Type': 'application/x-ndjson' } }), signal().signal, event => { events.push(event.type); });
+  const rejected = assert.rejects(read, /native_stream_silent/);
+  send(start); for (let i = 0; i < 20; i++) { await tick(); context.mock.timers.tick(STANDSTILL_MS - 1); send(audio); }
+  await tick(); assert.equal(events.length, 21);
+  context.mock.timers.tick(STANDSTILL_MS); await tick(); context.mock.timers.tick(100); await rejected;
 });

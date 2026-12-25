@@ -1,10 +1,11 @@
-import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { resolve, relative } from 'node:path';
 
 const root = resolve('packages/avatar-sdk');
 await mkdir(root, { recursive: true });
+for (const area of ['dist', 'public', 'server']) await rm(resolve(root, area), { recursive: true, force: true });
 await cp('dist', resolve(root, 'dist'), { recursive: true });
 await mkdir(resolve(root, 'public'), { recursive: true });
 await cp('public/avatar-audio-capture.js', resolve(root, 'public/avatar-audio-capture.js'));

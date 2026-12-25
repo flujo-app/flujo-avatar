@@ -1,7 +1,8 @@
 import { build } from 'esbuild';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { verifyCanonicalWorldInputs } from './canonical-world-inputs.mjs';
 await verifyCanonicalWorldInputs();
+await rm('dist', { recursive: true, force: true });
 await build({ entryPoints: ['src/index.ts'], outfile: 'dist/index.js', bundle: true, format: 'esm',
   platform: 'browser', target: 'es2020', jsx: 'automatic', external: ['react', 'react/jsx-runtime'] });
 await writeFile('dist/styles.css.d.ts', 'export {};\n');
