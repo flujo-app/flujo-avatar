@@ -1,3 +1,4 @@
+import { LOCALES } from '../src/client/locale.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { transcribe } from '../src/server/transcription.mjs';
@@ -44,15 +45,16 @@ test('voice requests without a locale use English throughout the provider reques
     return provider([speech(), expiry(), usage(), '[DONE]']);
   } });
 });
-test('stream failure feedback follows English, Spanish and Portuguese explicitly', async () => {
-  for (const [locale, expected] of [['en', /The voice response could not be completed/], ['es', /La respuesta de voz no se pudo completar/], ['pt', /A resposta de voz não pôde ser concluída/]]) {
+test('stream failure feedback follows every language', async () => {
+  for (const [locale, expected] of [['en', /The voice response could not be completed/], ['es', /La respuesta de voz no se pudo completar/], ['pt', /A resposta de voz não pôde ser concluída/],
+    ['de', /Die gesprochene Antwort wurde nicht fertig/], ['fr', /La réponse vocale n’a pas pu être terminée/], ['it', /La risposta vocale non è stata completata/], ['zh', /语音回答没有完成/]]) {
     const failed = await run([speech(), usage(), '[DONE]'], { value: { ...value, locale } });
     assert.equal(failed.result.completed, false);
     assert.match(failed.output.at(-1).error, expected);
   }
 });
 test('server-provided setup facts and results remain quoted data in every locale, whatever their length', async () => {
-  for (const locale of ['es', 'pt', 'en']) {
+  for (const locale of LOCALES) {
     await run([], { value: { ...value, locale }, context: { setupFacts: '{"workAI":null}', backendResult: { reply: 'Recorded reply', mode: 'flujo', status: 'completed' } },
       fetch: (_url, options) => { const body = JSON.parse(options.body); assert.match(body.messages.at(-1).content, /Recorded reply/); assert.ok(body.messages.some(message => message.content.includes('workAI'))); return provider([speech(), expiry(), usage(), '[DONE]']); } });
   }

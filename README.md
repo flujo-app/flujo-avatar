@@ -15,7 +15,7 @@ For a fresh owner workspace, our OpenRouter conversation service works before AI
 Optional [local Pocket speech](LOCAL-SPEECH.md) uses Anna for English and
 language-specific presets. The existing OpenRouter conversation/speech path remains.
 
-English is the default language for the avatar interface and voice. Spanish and Brazilian Portuguese remain selectable, and a saved workspace language choice is respected.
+English is the default language for the avatar interface and voice. The voice also speaks Spanish, German, French, Italian, Brazilian Portuguese and Chinese, and a saved workspace language choice is respected.
 
 The current direction is a playful physical world: the eyes travel to small sculpted places beside a river. Saved capabilities grow plants and lights; an automation turns its windmill only while it is actually running. Controls and the full transcript open on demand. Gaze, floating motion and speech loudness give the eyes a physical presence, with reduced-motion support.
 

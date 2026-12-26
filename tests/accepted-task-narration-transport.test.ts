@@ -1,3 +1,4 @@
+import { LOCALES } from '../src/client/locale';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAcceptedTaskNarrationTransport, type AcceptedTaskNarrationBinding } from '../src/client/acceptedTaskNarrationTransport';
@@ -30,14 +31,14 @@ test('default stays disabled and neither result path falls through to the base t
 
 test('selected task emits only UUID and exact locale, with no client-selected avatar', async () => {
   const f = fixture(), adapter = createAcceptedTaskNarrationTransport(f.base, f.binding);
-  for (const locale of ['en', 'es', 'pt']) {
+  for (const locale of LOCALES) {
     await adapter.request('native-result', input({ locale, avatar: 'untrusted-avatar' }));
     assert.deepEqual(JSON.parse(f.narration.at(-1)!.body as string), { taskId, locale });
     assert.equal(new Headers(f.narration.at(-1)!.headers).get('Content-Type'), 'application/json');
   }
   assert.equal(f.ordinary.length, 0);
   await assert.rejects(adapter.request('native-result-receipt', input()), /narration_receipt_route_disabled/);
-  assert.equal(f.narration.length, 3);
+  assert.equal(f.narration.length, LOCALES.length);
 });
 
 test('private facts, authority and receipt references cannot become narration input', async () => {
